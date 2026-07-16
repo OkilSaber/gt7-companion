@@ -68,4 +68,4 @@ The application logic is cleanly separated into several directories within `lib/
 *   **Configuration:** All platform-specific configurations are managed within the `android/`, `ios/`, and `windows/` folders.
 
 ---
-*Created by AAIF for open-source development.*
+*Built with ❤️ by Okil*
