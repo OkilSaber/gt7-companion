@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D0D1A"/>
+      <stop offset="100%" stop-color="#080812"/>
+    </linearGradient>
+    <linearGradient id="chrome" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="35%" stop-color="#D8D8E8"/>
+      <stop offset="65%" stop-color="#9898AA"/>
+      <stop offset="100%" stop-color="#CCCCDD"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF1A1A"/>
+      <stop offset="100%" stop-color="#CC0000"/>
+    </linearGradient>
+    <filter id="glow">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#FF1A1A" flood-opacity="0.4"/>
+    </filter>
+    <filter id="shadow">
+      <feDropShadow dx="2" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="90" fill="url(#bg)"/>
+
+  <!-- Top accent bar (centered) -->
+  <rect x="100" y="0" width="312" height="3" rx="1" fill="url(#red)" opacity="0.8"/>
+
+  <!--
+    GT7 letter layout (centered on x=256):
+    G: 140w, T: 120w, 7: 120w, gaps: 10px each
+    Total: 140+10+120+10+120 = 400
+    Start: (512-400)/2 = 56
+    G: 56..196  T: 206..326  7: 336..456
+    Height: y=115..285 (170px tall)
+  -->
+  <g filter="url(#shadow)">
+
+    <!-- G: outer=56,115 to 196,285. C-shape + right bar from bottom to middle + inward tongue -->
+    <path d="
+      M 56,115 L 196,115 L 196,150 L 92,150
+      L 92,250 L 160,250 L 160,215 L 120,215
+      L 120,192 L 196,192 L 196,285 L 56,285 Z
+    " fill="url(#chrome)"/>
+
+    <!-- T: x=206..326, y=115..285 -->
+    <rect x="206" y="115" width="120" height="35" fill="url(#chrome)"/>
+    <rect x="243" y="150" width="46" height="135" fill="url(#chrome)"/>
+
+    <!-- 7: x=336..456, y=115..285 (red) -->
+    <path d="
+      M 336,115 L 456,115 L 456,155 L 400,285 L 354,285 L 406,155 L 336,155 Z
+    " fill="url(#red)" filter="url(#glow)"/>
+
+  </g>
+
+  <!-- Red divider line (centered) -->
+  <rect x="56" y="315" width="400" height="2.5" rx="1" fill="url(#red)" opacity="0.6"/>
+
+  <!-- GRAN TURISMO text -->
+  <text x="256" y="360" text-anchor="middle"
+        font-family="'Helvetica Neue','Arial Narrow',Helvetica,Arial,sans-serif"
+        font-weight="900" font-style="italic" font-size="30"
+        letter-spacing="6" fill="url(#chrome)">GRAN TURISMO</text>
+
+  <!-- COMPANION text -->
+  <text x="256" y="395" text-anchor="middle"
+        font-family="'Helvetica Neue',Helvetica,Arial,sans-serif"
+        font-weight="400" font-size="18"
+        letter-spacing="10" fill="#666680">COMPANION</text>
+
+  <!-- Bottom accent bar (centered) -->
+  <rect x="100" y="509" width="312" height="3" rx="1" fill="url(#red)" opacity="0.8"/>
+</svg>
