@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:intl/intl.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
@@ -58,72 +57,22 @@ class _AboutScreenState extends State<AboutScreen> {
           appBar: AppBar(
             title: const Text('ABOUT'),
           ),
-          body: LiquidGlassLayer(
-            settings: const LiquidGlassSettings(thickness: 20, blur: 8),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 40),
-              children: [
-                _heroSection(),
-                const SizedBox(height: 24),
-                _authorCard(provider),
-                const SizedBox(height: 16),
-                _statsCard(provider),
-                const SizedBox(height: 16),
-                _cacheCard(provider),
-                const SizedBox(height: 32),
-                _versionFooter(),
-              ],
-            ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 40),
+            children: [
+              _authorCard(provider),
+              const SizedBox(height: 16),
+              _notificationsCard(provider),
+              const SizedBox(height: 16),
+              _statsCard(provider),
+              const SizedBox(height: 16),
+              _cacheCard(provider),
+              const SizedBox(height: 32),
+              _versionFooter(),
+            ],
           ),
         );
       },
-    );
-  }
-
-  Widget _heroSection() {
-    return Column(
-      children: [
-        Container(
-          width: 88,
-          height: 88,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.neonPurple.withValues(alpha: 0.12),
-            border: Border.all(color: AppColors.neonPurple.withValues(alpha: 0.4), width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.neonPurple.withValues(alpha: 0.3),
-                blurRadius: 24,
-                spreadRadius: 4,
-              ),
-            ],
-          ),
-          child: const Center(
-            child: Text('GT7', style: TextStyle(color: AppColors.neonPurple, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1)),
-          ),
-        ),
-        const SizedBox(height: 16),
-        const GlowText(
-          'GT7 Companion',
-          glowColor: AppColors.neonPurple,
-          glowRadius: 16,
-          style: TextStyle(
-            color: AppColors.neonPurple,
-            fontSize: 28,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.5,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Car Collection Tracker',
-          style: TextStyle(
-            color: Color(0xFF888899),
-            fontSize: 14,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ],
     );
   }
 
@@ -192,6 +141,86 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _notificationsCard(AppProvider provider) {
+    return GlassCard(
+      borderColor: AppColors.neonGreen.withValues(alpha: 0.3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'NOTIFICATIONS',
+            style: TextStyle(
+              color: Color(0xFF888899),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.5,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Alert me when a car I don\'t own becomes available (checked in the background every 12h).',
+            style: TextStyle(color: Color(0xFF666680), fontSize: 11, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          _notifToggle(
+            icon: Icons.garage_rounded,
+            label: 'Used Cars',
+            value: provider.usedNotifications,
+            color: AppColors.neonPurple,
+            onChanged: provider.setUsedNotifications,
+          ),
+          _notifToggle(
+            icon: Icons.auto_awesome_rounded,
+            label: 'Legend Cars',
+            value: provider.legendNotifications,
+            color: AppColors.neonOrange,
+            onChanged: provider.setLegendNotifications,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _notifToggle({
+    required IconData icon,
+    required String label,
+    required bool value,
+    required Color color,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFFBBBBCC),
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          thumbColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? color
+                : const Color(0xFF888899),
+          ),
+          trackColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? color.withValues(alpha: 0.35)
+                : Colors.white.withValues(alpha: 0.08),
+          ),
+          trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+        ),
+      ],
     );
   }
 

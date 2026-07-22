@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -29,14 +31,16 @@ void main() async {
   await BackgroundService.init();
   await BackgroundService.registerPeriodicTask();
 
-  await Permission.notification.request();
-
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppProvider()..init(),
       child: const GT7App(),
     ),
   );
+
+  // Request notification permission after the first frame is scheduled, so the
+  // OS dialog doesn't block startup behind a blank screen.
+  unawaited(Permission.notification.request());
 }
 
 class GT7App extends StatelessWidget {

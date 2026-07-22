@@ -7,8 +7,14 @@ import 'glass_container.dart';
 class DealerCarCard extends StatelessWidget {
   final CarEntry car;
   final bool isOwned;
+  final VoidCallback? onToggleOwned;
 
-  const DealerCarCard({super.key, required this.car, this.isOwned = false});
+  const DealerCarCard({
+    super.key,
+    required this.car,
+    this.isOwned = false,
+    this.onToggleOwned,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +31,12 @@ class DealerCarCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Car image header
-          _CarImageHeader(car: car, accentColor: accentColor, isOwned: isOwned),
+          _CarImageHeader(
+            car: car,
+            accentColor: accentColor,
+            isOwned: isOwned,
+            onToggleOwned: onToggleOwned,
+          ),
 
           Padding(
             padding: const EdgeInsets.all(14),
@@ -136,8 +147,14 @@ class _CarImageHeader extends StatelessWidget {
   final CarEntry car;
   final Color accentColor;
   final bool isOwned;
+  final VoidCallback? onToggleOwned;
 
-  const _CarImageHeader({required this.car, required this.accentColor, this.isOwned = false});
+  const _CarImageHeader({
+    required this.car,
+    required this.accentColor,
+    this.isOwned = false,
+    this.onToggleOwned,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -188,45 +205,20 @@ class _CarImageHeader extends StatelessWidget {
                   ),
                 ),
               ),
-            if (isOwned)
+            if (onToggleOwned != null)
               Positioned(
                 top: 8,
                 right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.neonGreen.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppColors.neonGreen.withValues(alpha: 0.7),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.neonGreen.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle_rounded,
-                          color: AppColors.neonGreen, size: 12),
-                      SizedBox(width: 3),
-                      Text(
-                        'OWNED',
-                        style: TextStyle(
-                          color: AppColors.neonGreen,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: _OwnedToggle(
+                  isOwned: isOwned,
+                  onTap: onToggleOwned!,
                 ),
+              )
+            else if (isOwned)
+              const Positioned(
+                top: 8,
+                right: 8,
+                child: _OwnedToggle(isOwned: true),
               ),
           ],
         ),
@@ -237,6 +229,67 @@ class _CarImageHeader extends StatelessWidget {
   String _gtCarImageUrl(String carid) {
     final id = carid.startsWith('car') ? carid : 'car$carid';
     return 'https://www.gran-turismo.com/common/dist/gt7/carlist/car_thumbnails/$id.png';
+  }
+}
+
+class _OwnedToggle extends StatelessWidget {
+  final bool isOwned;
+  final VoidCallback? onTap;
+
+  const _OwnedToggle({required this.isOwned, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isOwned ? AppColors.neonGreen : const Color(0xFF888899);
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isOwned
+            ? AppColors.neonGreen.withValues(alpha: 0.2)
+            : Colors.black.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: color.withValues(alpha: isOwned ? 0.7 : 0.5),
+          width: 1,
+        ),
+        boxShadow: isOwned
+            ? [
+                BoxShadow(
+                  color: AppColors.neonGreen.withValues(alpha: 0.3),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isOwned ? Icons.check_circle_rounded : Icons.add_rounded,
+            color: color,
+            size: 12,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            isOwned ? 'OWNED' : 'OWN',
+            style: TextStyle(
+              color: color,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return pill;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: pill,
+    );
   }
 }
 

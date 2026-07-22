@@ -27,9 +27,6 @@ dependencies:
   # Images
   cached_network_image: ^3.3.1
 
-  # UI
-  liquid_glass_renderer: any
-
   # State
   provider: ^6.1.2
 

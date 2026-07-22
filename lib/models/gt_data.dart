@@ -1,16 +1,13 @@
 class GtData {
-  final String updateTimestamp;
   final CarSection used;
   final CarSection legend;
 
   GtData({
-    required this.updateTimestamp,
     required this.used,
     required this.legend,
   });
 
   factory GtData.fromJson(Map<String, dynamic> json) => GtData(
-        updateTimestamp: json['updatetimestamp'] ?? '',
         used: CarSection.fromJson(json['used'] ?? {}),
         legend: CarSection.fromJson(json['legend'] ?? {}),
       );
@@ -38,12 +35,10 @@ class CarEntry {
   final int credits;
   final String state;
   final int estimateDays;
-  final int maxEstimateDays;
   final bool isNew;
   final RewardCar? rewardCar;
   final EngineSwap? engineSwap;
   final String? lotteryCar;
-  final String? trophyCar;
 
   CarEntry({
     required this.carid,
@@ -53,12 +48,10 @@ class CarEntry {
     required this.credits,
     required this.state,
     required this.estimateDays,
-    required this.maxEstimateDays,
     required this.isNew,
     this.rewardCar,
     this.engineSwap,
     this.lotteryCar,
-    this.trophyCar,
   });
 
   bool get isSoldOut => state == 'soldout';
@@ -70,10 +63,11 @@ class CarEntry {
         manufacturer: json['manufacturer'] ?? '',
         region: json['region'] ?? '',
         name: json['name'] ?? '',
-        credits: (json['credits'] ?? 0) as int,
+        // Use num (not `as int`) so a JSON value like 1500000.0 doesn't throw
+        // and abort parsing of the entire feed.
+        credits: (json['credits'] as num?)?.toInt() ?? 0,
         state: json['state'] ?? 'normal',
-        estimateDays: (json['estimatedays'] ?? 0) as int,
-        maxEstimateDays: (json['maxestimatedays'] ?? 0) as int,
+        estimateDays: (json['estimatedays'] as num?)?.toInt() ?? 0,
         isNew: json['new'] == true,
         rewardCar: json['rewardcar'] != null
             ? RewardCar.fromJson(json['rewardcar'])
@@ -82,7 +76,6 @@ class CarEntry {
             ? EngineSwap.fromJson(json['engineswap'])
             : null,
         lotteryCar: json['lotterycar']?.toString(),
-        trophyCar: json['trophycar']?.toString(),
       );
 }
 

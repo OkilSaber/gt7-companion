@@ -15,31 +15,49 @@ class AppProvider extends ChangeNotifier {
   String? _dataError;
   String? _carListError;
   DateTime? _lastUpdated;
+  bool _usedNotifications = true;
+  bool _legendNotifications = true;
 
   GtData? get gtData => _gtData;
-  List<CollectionCar> get collectionCars => _collectionCars;
-  Set<String> get ownedCars => _ownedCars;
   bool get isLoadingData => _isLoadingData;
   bool get isLoadingCars => _isLoadingCars;
   String? get dataError => _dataError;
   String? get carListError => _carListError;
   DateTime? get lastUpdated => _lastUpdated;
+  bool get usedNotifications => _usedNotifications;
+  bool get legendNotifications => _legendNotifications;
 
-  int get ownedCount => _collectionCars.where((c) => _ownedCars.contains(c.id)).length;
+  // Use isOwned (not a raw Set lookup) so counts stay correct even on the
+  // scrape-fallback path, where CollectionCar.id is the unprefixed dealer form.
+  int get ownedCount => _collectionCars.where((c) => isOwned(c.id)).length;
   int get totalCount => _collectionCars.length;
 
   List<CollectionCar> get collectionWithOwned => _collectionCars.map((c) {
-        c.isOwned = _ownedCars.contains(c.id);
+        c.isOwned = isOwned(c.id);
         return c;
       }).toList();
 
   Future<void> init() async {
     _ownedCars = await _storage.loadOwnedCars();
     _lastUpdated = await _storage.loadLastUpdated();
+    _usedNotifications = await _storage.loadUsedNotificationsEnabled();
+    _legendNotifications = await _storage.loadLegendNotificationsEnabled();
     await Future.wait([
       _loadGtData(),
       _loadCarList(),
     ]);
+    _ensureCollectionFallback();
+  }
+
+  // _loadCarList reads _gtData to decide whether to build the fallback
+  // collection, but the two loads run concurrently, so _gtData may still be
+  // null when the car-list load finishes. Reconcile once both are done.
+  void _ensureCollectionFallback() {
+    if (_collectionCars.isEmpty && _gtData != null) {
+      _collectionCars = _api.buildFromGtData(_gtData!);
+      if (_collectionCars.isNotEmpty) _carListError = null;
+      notifyListeners();
+    }
   }
 
   Future<void> _loadGtData({bool forceRefresh = false}) async {
@@ -88,19 +106,39 @@ class AppProvider extends ChangeNotifier {
       _loadGtData(forceRefresh: true),
       _loadCarList(forceRefresh: true),
     ]);
+    _ensureCollectionFallback();
   }
 
   Future<void> refreshDealerData() async {
     await _loadGtData(forceRefresh: true);
+    _ensureCollectionFallback();
   }
 
   void toggleOwned(String carId) {
-    if (_ownedCars.contains(carId)) {
-      _ownedCars.remove(carId);
+    // Normalize to the collection's "car3454" format so ownership stays
+    // consistent across the collection and dealer (used/legend) screens,
+    // which otherwise pass IDs in different formats.
+    final withPrefix = carId.startsWith('car') ? carId : 'car$carId';
+    final withoutPrefix = withPrefix.substring(3);
+    if (_ownedCars.contains(withPrefix) || _ownedCars.contains(withoutPrefix)) {
+      _ownedCars.remove(withPrefix);
+      _ownedCars.remove(withoutPrefix);
     } else {
-      _ownedCars.add(carId);
+      _ownedCars.add(withPrefix);
     }
     _storage.saveOwnedCars(_ownedCars);
+    notifyListeners();
+  }
+
+  void setUsedNotifications(bool enabled) {
+    _usedNotifications = enabled;
+    _storage.saveUsedNotificationsEnabled(enabled);
+    notifyListeners();
+  }
+
+  void setLegendNotifications(bool enabled) {
+    _legendNotifications = enabled;
+    _storage.saveLegendNotificationsEnabled(enabled);
     notifyListeners();
   }
 

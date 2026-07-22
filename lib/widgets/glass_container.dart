@@ -1,6 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+/// A real frosted-glass surface: blurs whatever is painted behind it and lays a
+/// translucent tint + hairline border on top. Uses Flutter's built-in
+/// [BackdropFilter], so it works on both the Impeller and Skia backends with no
+/// external shader dependency.
 class GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -14,22 +20,30 @@ class GlassCard extends StatelessWidget {
     this.padding,
     this.borderRadius = 20,
     this.borderColor,
-    this.blur = 10,
+    this.blur = 12,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding ?? const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
-        borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color: borderColor ?? AppColors.glassBorder,
-          width: 1,
+    final radius = BorderRadius.circular(borderRadius);
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          padding: padding ?? const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            // Translucent so the blurred backdrop shows through as glass.
+            color: const Color(0xFF1A1A2E).withValues(alpha: 0.55),
+            borderRadius: radius,
+            border: Border.all(
+              color: borderColor ?? AppColors.glassBorder,
+              width: 1,
+            ),
+          ),
+          child: child,
         ),
       ),
-      child: child,
     );
   }
 }
@@ -175,62 +189,6 @@ class RegionFlag extends StatelessWidget {
     return Text(
       AppColors.regionFlag(region),
       style: const TextStyle(fontSize: 14),
-    );
-  }
-}
-
-class PulsingDot extends StatefulWidget {
-  final Color color;
-  final double size;
-
-  const PulsingDot({super.key, required this.color, this.size = 8});
-
-  @override
-  State<PulsingDot> createState() => _PulsingDotState();
-}
-
-class _PulsingDotState extends State<PulsingDot>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(seconds: 1),
-      vsync: this,
-    )..repeat(reverse: true);
-    _animation = Tween<double>(begin: 0.4, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (_, __) => Container(
-        width: widget.size,
-        height: widget.size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: widget.color.withValues(alpha:_animation.value),
-          boxShadow: [
-            BoxShadow(
-              color: widget.color.withValues(alpha:_animation.value * 0.6),
-              blurRadius: 6,
-              spreadRadius: 1,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

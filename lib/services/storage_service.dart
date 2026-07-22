@@ -7,6 +7,8 @@ class StorageService {
   static const _keyNotifiedCars = 'notified_cars';
   static const _keyLastUpdated = 'last_updated';
   static const _keyLastCarListUpdated = 'last_car_list_updated';
+  static const _keyUsedNotif = 'used_notifications_enabled';
+  static const _keyLegendNotif = 'legend_notifications_enabled';
 
   Future<void> saveGtData(String json) async {
     final prefs = await SharedPreferences.getInstance();
@@ -46,6 +48,26 @@ class StorageService {
   Future<Set<String>> loadNotifiedCars() async {
     final prefs = await SharedPreferences.getInstance();
     return (prefs.getStringList(_keyNotifiedCars) ?? []).toSet();
+  }
+
+  Future<void> saveUsedNotificationsEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyUsedNotif, enabled);
+  }
+
+  Future<bool> loadUsedNotificationsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyUsedNotif) ?? true;
+  }
+
+  Future<void> saveLegendNotificationsEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyLegendNotif, enabled);
+  }
+
+  Future<bool> loadLegendNotificationsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyLegendNotif) ?? true;
   }
 
   Future<void> saveLastUpdated(DateTime dt) async {

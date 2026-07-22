@@ -29,15 +29,19 @@ class NotificationService {
         ?.createNotificationChannel(channel);
   }
 
-  static Future<void> checkAndNotify(List<CarEntry> usedCars) async {
+  static Future<void> checkAndNotify(List<CarEntry> cars) async {
     final storage = StorageService();
     final owned = await storage.loadOwnedCars();
     final notified = await storage.loadNotifiedCars();
     final nowAvailableIds = <String>{};
+    final processed = <String>{};
 
     int notifId = 100;
-    for (final car in usedCars) {
-      if (car.isAvailable && !owned.contains(car.carid)) {
+    for (final car in cars) {
+      // A carid can appear in more than one section (used + legend); the
+      // caller may pass both, so alert on each car at most once.
+      if (!processed.add(car.carid)) continue;
+      if (car.isAvailable && !_isOwned(owned, car.carid)) {
         nowAvailableIds.add(car.carid);
         if (!notified.contains(car.carid)) {
           await _sendNotification(
@@ -50,10 +54,20 @@ class NotificationService {
       }
     }
 
-    // Track notified: keep only cars currently in stock
-    final newNotified = notified.intersection(nowAvailableIds)
-      ..addAll(nowAvailableIds);
-    await storage.saveNotifiedCars(newNotified);
+    // Remember exactly the cars available this run, so one that leaves and
+    // later returns can notify again while in-stock cars don't re-notify.
+    await storage.saveNotifiedCars(nowAvailableIds);
+  }
+
+  // Collection stores IDs as "car3454"; dealer data uses "3454".
+  // Match either format so owned cars are never notified about.
+  static bool _isOwned(Set<String> owned, String carId) {
+    final withPrefix = carId.startsWith('car') ? carId : 'car$carId';
+    final withoutPrefix =
+        carId.startsWith('car') ? carId.substring(3) : carId;
+    return owned.contains(carId) ||
+        owned.contains(withPrefix) ||
+        owned.contains(withoutPrefix);
   }
 
   static Future<void> _sendNotification({
@@ -64,6 +78,7 @@ class NotificationService {
     const android = AndroidNotificationDetails(
       _channelId,
       _channelName,
+      icon: '@mipmap/ic_launcher',
       importance: Importance.high,
       priority: Priority.high,
       styleInformation: BigTextStyleInformation(''),

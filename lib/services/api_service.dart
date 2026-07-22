@@ -11,13 +11,17 @@ class ApiService {
 
   final StorageService _storage = StorageService();
 
+  /// Decodes a response body as UTF-8. The `http` package falls back to
+  /// Latin-1 when the response omits a charset, which mangles accented
+  /// characters (e.g. "Citroën" -> "CitroÃ«n").
+  static String _utf8Body(http.Response r) =>
+      utf8.decode(r.bodyBytes, allowMalformed: true);
+
   Future<GtData?> fetchGtData({bool forceRefresh = false}) async {
     if (!forceRefresh) {
-      final cached = await _storage.loadGtData();
+      final cached = _tryDecodeGtData(await _storage.loadGtData());
       final stale = await _storage.isGtDataStale();
-      if (cached != null && !stale) {
-        return GtData.fromJson(jsonDecode(cached));
-      }
+      if (cached != null && !stale) return cached;
     }
 
     try {
@@ -25,25 +29,33 @@ class ApiService {
           .get(Uri.parse(_gtDataUrl))
           .timeout(const Duration(seconds: 15));
       if (resp.statusCode == 200) {
-        await _storage.saveGtData(resp.body);
+        final body = _utf8Body(resp);
+        final data = GtData.fromJson(jsonDecode(body));
+        // Only cache what actually parsed, so a bad payload can't poison it.
+        await _storage.saveGtData(body);
         await _storage.saveLastUpdated(DateTime.now());
-        return GtData.fromJson(jsonDecode(resp.body));
+        return data;
       }
     } catch (_) {}
 
-    final cached = await _storage.loadGtData();
-    if (cached != null) return GtData.fromJson(jsonDecode(cached));
-    return null;
+    // Fall back to cache (even if stale) when the network fails.
+    return _tryDecodeGtData(await _storage.loadGtData());
+  }
+
+  GtData? _tryDecodeGtData(String? json) {
+    if (json == null) return null;
+    try {
+      return GtData.fromJson(jsonDecode(json));
+    } catch (_) {
+      return null; // corrupt cache: ignore so we retry the network
+    }
   }
 
   Future<List<CollectionCar>> fetchCarList({bool forceRefresh = false}) async {
     if (!forceRefresh) {
-      final cached = await _storage.loadCarList();
+      final cached = _tryDecodeCarList(await _storage.loadCarList());
       final stale = await _storage.isCarListStale();
-      if (cached != null && !stale) {
-        final List<dynamic> list = jsonDecode(cached);
-        return list.map((e) => CollectionCar.fromJson(e)).toList();
-      }
+      if (cached != null && !stale) return cached;
     }
 
     try {
@@ -56,13 +68,17 @@ class ApiService {
       }
     } catch (_) {}
 
-    final cached = await _storage.loadCarList();
-    if (cached != null) {
-      final List<dynamic> list = jsonDecode(cached);
-      return list.map((e) => CollectionCar.fromJson(e)).toList();
-    }
+    return _tryDecodeCarList(await _storage.loadCarList()) ?? [];
+  }
 
-    return [];
+  List<CollectionCar>? _tryDecodeCarList(String? json) {
+    if (json == null) return null;
+    try {
+      final list = jsonDecode(json) as List<dynamic>;
+      return list.map((e) => CollectionCar.fromJson(e)).toList();
+    } catch (_) {
+      return null; // corrupt cache: ignore so we retry the scrape
+    }
   }
 
   /// Fetches the full GT7 car list by:
@@ -84,7 +100,7 @@ class ApiService {
 
     final entryMatch = RegExp(
       r'src="(/common/dist/gt7/carlist/assets/[^"]+\.js)"',
-    ).firstMatch(pageResp.body);
+    ).firstMatch(_utf8Body(pageResp));
     if (entryMatch == null) return [];
 
     // Step 2: fetch entry bundle to find chunk filenames
@@ -94,9 +110,10 @@ class ApiService {
         .timeout(const Duration(seconds: 25));
     if (entryResp.statusCode != 200) return [];
 
-    final carsUrl = _chunkUrl('cars.gb', entryResp.body);
-    final tunersUrl = _chunkUrl('tuners.gb', entryResp.body);
-    final countriesUrl = _chunkUrl('countries.gb', entryResp.body);
+    final entryBody = _utf8Body(entryResp);
+    final carsUrl = _chunkUrl('cars.gb', entryBody);
+    final tunersUrl = _chunkUrl('tuners.gb', entryBody);
+    final countriesUrl = _chunkUrl('countries.gb', entryBody);
 
     if (carsUrl == null) return [];
 
@@ -111,7 +128,7 @@ class ApiService {
             .timeout(const Duration(seconds: 15));
         if (r.statusCode == 200) {
           tunerNames = _parseLookup(
-            r.body,
+            _utf8Body(r),
             RegExp(r'(tnr\d+):\{[^}]*name:"([^"]+)"'),
           );
         }
@@ -125,7 +142,7 @@ class ApiService {
             .timeout(const Duration(seconds: 15));
         if (r.statusCode == 200) {
           countryNames = _parseLookup(
-            r.body,
+            _utf8Body(r),
             RegExp(r'(carctry\d+):\{[^}]*name:"([^"]+)"'),
           );
         }
@@ -138,12 +155,14 @@ class ApiService {
         .timeout(const Duration(seconds: 30));
     if (carsResp.statusCode != 200) return [];
 
-    return _parseCarsJs(carsResp.body, tunerNames, countryNames);
+    return _parseCarsJs(_utf8Body(carsResp), tunerNames, countryNames);
   }
 
   String? _chunkUrl(String name, String entryJs) {
+    // Escape the literal '.' in names like "cars.gb" so it isn't a wildcard.
+    final escaped = name.replaceAll('.', r'\.');
     final m = RegExp(
-      'import\\("\\./($name-[A-Za-z0-9_-]+\\.js)"\\)',
+      'import\\("\\./($escaped-[A-Za-z0-9_-]+\\.js)"\\)',
     ).firstMatch(entryJs);
     return m != null ? '$_gtAssetBase${m.group(1)!}' : null;
   }
@@ -227,7 +246,9 @@ class ApiService {
       if (seen.contains(c.carid)) return;
       seen.add(c.carid);
       cars.add(CollectionCar(
-        id: c.carid,
+        // Match the scrape path's "car3454" id format so ownership/counts
+        // stay consistent regardless of which path built the collection.
+        id: c.carid.startsWith('car') ? c.carid : 'car${c.carid}',
         name: c.name,
         manufacturer: c.manufacturer,
         region: c.region,

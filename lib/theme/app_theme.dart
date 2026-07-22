@@ -14,38 +14,9 @@ class AppColors {
   static const stateNormal = neonGreen;
   static const stateLimited = neonOrange;
   static const stateSoldOut = Color(0xFF666680);
-  static const stateNew = neonCyan;
-
-  static const regionJp = Color(0xFFFF4444);
-  static const regionUs = Color(0xFF4488FF);
-  static const regionDe = Color(0xFFFFCC00);
-  static const regionFr = Color(0xFF4444FF);
-  static const regionIt = Color(0xFF44CC44);
-  static const regionGb = Color(0xFF8844FF);
-  static const regionOther = Color(0xFF888888);
 
   static const glassWhite = Color(0x15FFFFFF);
   static const glassBorder = Color(0x30FFFFFF);
-  static const glassShadow = Color(0x50000000);
-
-  static Color regionColor(String region) {
-    switch (region) {
-      case 'jp':
-        return regionJp;
-      case 'us':
-        return regionUs;
-      case 'de':
-        return regionDe;
-      case 'fr':
-        return regionFr;
-      case 'it':
-        return regionIt;
-      case 'gb':
-        return regionGb;
-      default:
-        return regionOther;
-    }
-  }
 
   static String regionFlag(String region) {
     switch (region) {

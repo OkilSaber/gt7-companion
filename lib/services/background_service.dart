@@ -27,11 +27,27 @@ Future<void> _bgRefresh() async {
 
     if (resp.statusCode != 200) return;
 
-    await storage.saveGtData(resp.body);
+    // http falls back to Latin-1 without a charset header, mangling
+    // accented characters; decode the raw bytes as UTF-8 instead.
+    final body = utf8.decode(resp.bodyBytes, allowMalformed: true);
+    await storage.saveGtData(body);
     await storage.saveLastUpdated(DateTime.now());
 
-    final data = GtData.fromJson(jsonDecode(resp.body));
-    await NotificationService.checkAndNotify(data.used.cars);
+    final data = GtData.fromJson(jsonDecode(body));
+
+    // Respect the per-section toggles set on the About screen.
+    final usedEnabled = await storage.loadUsedNotificationsEnabled();
+    final legendEnabled = await storage.loadLegendNotificationsEnabled();
+    final cars = <CarEntry>[
+      if (usedEnabled) ...data.used.cars,
+      if (legendEnabled) ...data.legend.cars,
+    ];
+
+    // This runs in a separate workmanager isolate, so the notification
+    // plugin's static state from main() isn't shared here — initialize it
+    // before showing anything, or the alerts silently never deliver.
+    await NotificationService.init();
+    await NotificationService.checkAndNotify(cars);
   } catch (_) {}
 }
 
