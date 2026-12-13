@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import '../models/gt_data.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 
 class AppProvider extends ChangeNotifier {
-  final _api = ApiService();
-  final _storage = StorageService();
+  AppProvider({ApiService? api, StorageService? storage})
+      : _api = api ?? ApiService(),
+        _storage = storage ?? StorageService();
+
+  final ApiService _api;
+  final StorageService _storage;
 
   GtData? _gtData;
   List<CollectionCar> _collectionCars = [];
@@ -17,6 +24,16 @@ class AppProvider extends ChangeNotifier {
   DateTime? _lastUpdated;
   bool _usedNotifications = true;
   bool _legendNotifications = true;
+  String? _localeCode;
+  int _ownedCount = 0;
+  int _collectionRevision = 0;
+  bool _disposed = false;
+
+  // In-flight loads, so overlapping triggers (startup, pull-to-refresh, the
+  // About buttons, app resume) share one request instead of racing each other
+  // and flipping the loading flags out of order.
+  Future<void>? _gtDataLoad;
+  Future<void>? _carListLoad;
 
   GtData? get gtData => _gtData;
   bool get isLoadingData => _isLoadingData;
@@ -27,25 +44,59 @@ class AppProvider extends ChangeNotifier {
   bool get usedNotifications => _usedNotifications;
   bool get legendNotifications => _legendNotifications;
 
-  // Use isOwned (not a raw Set lookup) so counts stay correct even on the
-  // scrape-fallback path, where CollectionCar.id is the unprefixed dealer form.
-  int get ownedCount => _collectionCars.where((c) => isOwned(c.id)).length;
+  /// Language chosen in Settings, or null to follow the system.
+  String? get localeCode => _localeCode;
+  Locale? get locale => _localeCode == null ? null : Locale(_localeCode!);
+
+  int get ownedCount => _ownedCount;
   int get totalCount => _collectionCars.length;
 
-  List<CollectionCar> get collectionWithOwned => _collectionCars.map((c) {
-        c.isOwned = isOwned(c.id);
-        return c;
-      }).toList();
+  /// Bumped whenever the collection list or ownership changes, so screens can
+  /// cache derived (filtered/sorted) lists instead of recomputing on every
+  /// unrelated notification.
+  int get collectionRevision => _collectionRevision;
+
+  /// Collection cars with an up-to-date [CollectionCar.isOwned] flag.
+  List<CollectionCar> get collectionWithOwned =>
+      List.unmodifiable(_collectionCars);
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   Future<void> init() async {
-    _ownedCars = await _storage.loadOwnedCars();
-    _lastUpdated = await _storage.loadLastUpdated();
-    _usedNotifications = await _storage.loadUsedNotificationsEnabled();
-    _legendNotifications = await _storage.loadLegendNotificationsEnabled();
+    try {
+      _ownedCars = await _storage.loadOwnedCars();
+      _lastUpdated = await _storage.loadLastUpdated();
+      _usedNotifications = await _storage.loadUsedNotificationsEnabled();
+      _legendNotifications = await _storage.loadLegendNotificationsEnabled();
+      _localeCode = await _storage.loadLocaleCode();
+    } catch (e) {
+      debugPrint('GT7 failed to load preferences: $e');
+    }
+    _notify();
     await Future.wait([
       _loadGtData(),
       _loadCarList(),
     ]);
+    _ensureCollectionFallback();
+  }
+
+  /// Called when the app returns to the foreground. Picks up data written by
+  /// the background isolate and refetches if the cache went stale while the
+  /// app was suspended.
+  Future<void> onResume() async {
+    try {
+      await _storage.reload();
+      _lastUpdated = await _storage.loadLastUpdated();
+    } catch (_) {}
+    await _loadGtData();
     _ensureCollectionFallback();
   }
 
@@ -54,51 +105,95 @@ class AppProvider extends ChangeNotifier {
   // null when the car-list load finishes. Reconcile once both are done.
   void _ensureCollectionFallback() {
     if (_collectionCars.isEmpty && _gtData != null) {
-      _collectionCars = _api.buildFromGtData(_gtData!);
+      _setCollection(_api.buildFromGtData(_gtData!));
       if (_collectionCars.isNotEmpty) _carListError = null;
-      notifyListeners();
+      _notify();
     }
   }
 
-  Future<void> _loadGtData({bool forceRefresh = false}) async {
+  void _setCollection(List<CollectionCar> cars) {
+    _collectionCars = cars;
+    _refreshOwnership();
+  }
+
+  /// Recomputes the per-car owned flags and count once, instead of on every
+  /// getter call during build.
+  void _refreshOwnership() {
+    var count = 0;
+    for (final c in _collectionCars) {
+      c.isOwned = isCarOwned(_ownedCars, c.id);
+      if (c.isOwned) count++;
+    }
+    _ownedCount = count;
+    _collectionRevision++;
+  }
+
+  Future<void> _loadGtData({bool forceRefresh = false}) {
+    final inFlight = _gtDataLoad;
+    // A forced refresh must not be satisfied by a non-forced load that may
+    // just return cache; otherwise join the running load.
+    if (inFlight != null && !forceRefresh) return inFlight;
+    final load = (inFlight ?? Future.value())
+        .then((_) => _doLoadGtData(forceRefresh: forceRefresh));
+    _gtDataLoad = load;
+    return load.whenComplete(() {
+      if (identical(_gtDataLoad, load)) _gtDataLoad = null;
+    });
+  }
+
+  Future<void> _doLoadGtData({bool forceRefresh = false}) async {
     _isLoadingData = true;
     _dataError = null;
-    notifyListeners();
+    _notify();
 
     try {
-      _gtData = await _api.fetchGtData(forceRefresh: forceRefresh);
+      final data = await _api.fetchGtData(forceRefresh: forceRefresh);
+      // Keep previously loaded data if this attempt produced nothing.
+      if (data != null) _gtData = data;
       _lastUpdated = await _storage.loadLastUpdated();
-      if (_gtData == null) _dataError = 'Could not load dealer data';
+      if (data == null) _dataError = 'Could not load dealer data';
     } catch (e) {
       _dataError = e.toString();
     }
 
     _isLoadingData = false;
-    notifyListeners();
+    _notify();
   }
 
-  Future<void> _loadCarList({bool forceRefresh = false}) async {
+  Future<void> _loadCarList({bool forceRefresh = false}) {
+    final inFlight = _carListLoad;
+    if (inFlight != null && !forceRefresh) return inFlight;
+    final load = (inFlight ?? Future.value())
+        .then((_) => _doLoadCarList(forceRefresh: forceRefresh));
+    _carListLoad = load;
+    return load.whenComplete(() {
+      if (identical(_carListLoad, load)) _carListLoad = null;
+    });
+  }
+
+  Future<void> _doLoadCarList({bool forceRefresh = false}) async {
     _isLoadingCars = true;
     _carListError = null;
-    notifyListeners();
+    _notify();
 
     try {
       var cars = await _api.fetchCarList(forceRefresh: forceRefresh);
       if (cars.isEmpty && _gtData != null) {
         cars = _api.buildFromGtData(_gtData!);
       }
-      _collectionCars = cars;
-      if (cars.isEmpty) _carListError = 'Could not load car list';
+      // Don't wipe a good list because a refresh failed.
+      if (cars.isNotEmpty || _collectionCars.isEmpty) _setCollection(cars);
+      if (_collectionCars.isEmpty) _carListError = 'Could not load car list';
     } catch (e) {
       _carListError = e.toString();
-      if (_gtData != null) {
-        _collectionCars = _api.buildFromGtData(_gtData!);
+      if (_collectionCars.isEmpty && _gtData != null) {
+        _setCollection(_api.buildFromGtData(_gtData!));
         _carListError = null;
       }
     }
 
     _isLoadingCars = false;
-    notifyListeners();
+    _notify();
   }
 
   Future<void> refreshAll() async {
@@ -118,37 +213,51 @@ class AppProvider extends ChangeNotifier {
     // Normalize to the collection's "car3454" format so ownership stays
     // consistent across the collection and dealer (used/legend) screens,
     // which otherwise pass IDs in different formats.
-    final withPrefix = carId.startsWith('car') ? carId : 'car$carId';
+    final withPrefix = normalizeCarId(carId);
     final withoutPrefix = withPrefix.substring(3);
-    if (_ownedCars.contains(withPrefix) || _ownedCars.contains(withoutPrefix)) {
+    if (isCarOwned(_ownedCars, withPrefix)) {
       _ownedCars.remove(withPrefix);
       _ownedCars.remove(withoutPrefix);
     } else {
       _ownedCars.add(withPrefix);
     }
-    _storage.saveOwnedCars(_ownedCars);
-    notifyListeners();
+    _refreshOwnership();
+    unawaited(_storage.saveOwnedCars(Set.of(_ownedCars)));
+    _notify();
   }
 
   void setUsedNotifications(bool enabled) {
     _usedNotifications = enabled;
-    _storage.saveUsedNotificationsEnabled(enabled);
-    notifyListeners();
+    unawaited(_storage.saveUsedNotificationsEnabled(enabled));
+    _notify();
   }
 
   void setLegendNotifications(bool enabled) {
     _legendNotifications = enabled;
-    _storage.saveLegendNotificationsEnabled(enabled);
-    notifyListeners();
+    unawaited(_storage.saveLegendNotificationsEnabled(enabled));
+    _notify();
   }
 
-  bool isOwned(String carId) {
-    // Collection uses "car3454" format, dealer uses "3454" format
-    // Check both to ensure cross-screen compatibility
-    final withPrefix = carId.startsWith('car') ? carId : 'car$carId';
-    final withoutPrefix = carId.startsWith('car') ? carId.substring(3) : carId;
-    return _ownedCars.contains(carId) ||
-        _ownedCars.contains(withPrefix) ||
-        _ownedCars.contains(withoutPrefix);
+  void setLocaleCode(String? code) {
+    if (code == _localeCode) return;
+    _localeCode = code;
+    unawaited(_storage.saveLocaleCode(code));
+    _notify();
   }
+
+  /// Test hook: installs dealer data without going through the network/cache.
+  @visibleForTesting
+  @visibleForTesting
+  void debugSetCollection(List<CollectionCar> cars) {
+    _setCollection(cars);
+    _notify();
+  }
+
+  void debugSetGtData(GtData data) {
+    _gtData = data;
+    _notify();
+  }
+
+  /// Accepts either the dealer ("3454") or collection ("car3454") id format.
+  bool isOwned(String carId) => isCarOwned(_ownedCars, carId);
 }

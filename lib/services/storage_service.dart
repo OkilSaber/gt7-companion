@@ -2,13 +2,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class StorageService {
   static const _keyGtData = 'gt_data_json';
-  static const _keyCarList = 'car_list_json';
+  // v2: names no longer repeat the brand (catalog parser rewrite).
+  static const _keyCarList = 'car_list_json_v2';
   static const _keyOwnedCars = 'owned_cars';
   static const _keyNotifiedCars = 'notified_cars';
   static const _keyLastUpdated = 'last_updated';
-  static const _keyLastCarListUpdated = 'last_car_list_updated';
+  static const _keyLastCarListUpdated = 'last_car_list_updated_v2';
   static const _keyUsedNotif = 'used_notifications_enabled';
   static const _keyLegendNotif = 'legend_notifications_enabled';
+  static const _keyLocale = 'app_locale';
+
+  /// Re-reads values from disk. Each isolate keeps its own in-memory copy of
+  /// SharedPreferences, so writes made by the background (workmanager) isolate
+  /// are invisible to the UI isolate until this is called.
+  Future<void> reload() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+  }
+
+  /// Whether the notified-cars baseline was ever written. Used so the very
+  /// first background run seeds it silently instead of firing one
+  /// notification per car currently at the dealer.
+  Future<bool> hasNotifiedCarsBaseline() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.containsKey(_keyNotifiedCars);
+  }
 
   Future<void> saveGtData(String json) async {
     final prefs = await SharedPreferences.getInstance();
@@ -68,6 +86,23 @@ class StorageService {
   Future<bool> loadLegendNotificationsEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyLegendNotif) ?? true;
+  }
+
+  /// UI language code chosen in Settings ("fr", "ja"...), or null to follow
+  /// the system language.
+  Future<void> saveLocaleCode(String? code) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (code == null || code.isEmpty) {
+      await prefs.remove(_keyLocale);
+    } else {
+      await prefs.setString(_keyLocale, code);
+    }
+  }
+
+  Future<String?> loadLocaleCode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final code = prefs.getString(_keyLocale);
+    return code == null || code.isEmpty ? null : code;
   }
 
   Future<void> saveLastUpdated(DateTime dt) async {

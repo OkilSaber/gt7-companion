@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icon: price tag silhouette (white on transparent). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group
+        android:pivotX="50"
+        android:pivotY="50"
+        android:rotation="-18">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M32,30 H83 Q88,30 88,35 V65 Q88,70 83,70 H32 Q30,70 28.5,68.6 L14,53.5 Q11,50 14,46.5 L28.5,31.4 Q30,30 32,30 Z M20,50 A4,4 0 1,0 28,50 A4,4 0 1,0 20,50 Z" />
+    </group>
+</vector>

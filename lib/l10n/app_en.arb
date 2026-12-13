@@ -1,0 +1,292 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "GT7 Companion",
+  "@appTitle": {"description": "Application name, shown in the task switcher and notifications."},
+
+  "navPitBoard": "Pit board",
+  "@navPitBoard": {"description": "Name of the home tab. Keep 'Pit board' untranslated in every language (it is a product term)."},
+  "navUsed": "Used",
+  "@navUsed": {"description": "Bottom navigation label for the used car dealer tab. Keep it short."},
+  "navLegend": "Legend",
+  "@navLegend": {"description": "Bottom navigation label for the legend car dealer tab. Keep it short."},
+  "navGarage": "Garage",
+  "@navGarage": {"description": "Bottom navigation label for the user's car collection tab. Keep it short."},
+
+  "settingsTooltip": "Settings",
+  "@settingsTooltip": {"description": "Tooltip / accessibility label of the gear icon that opens the settings screen."},
+
+  "pitBoardTitle": "Buy today",
+  "@pitBoardTitle": {"description": "Large heading of the Pit board home screen: the cars worth buying now before they leave the dealer."},
+  "pitBoardLeavingSoon": "Leaving within 48h · {count}",
+  "@pitBoardLeavingSoon": {
+    "description": "Section header above the list of cars that leave the dealer within 48 hours, with the number of cars.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "pitBoardTotal": "Σ {amount}",
+  "@pitBoardTotal": {
+    "description": "Total price of all cars leaving within 48 hours. The amount is already formatted.",
+    "placeholders": {"amount": {"type": "String", "example": "1,450,600"}}
+  },
+  "pitBoardTotalSemantics": "Total {amount} credits",
+  "@pitBoardTotalSemantics": {
+    "description": "Screen reader text for the total price of the cars leaving within 48 hours.",
+    "placeholders": {"amount": {"type": "String", "example": "1,450,600"}}
+  },
+  "pitBoardNothingSoon": "Nothing leaves in the next 48 hours",
+  "@pitBoardNothingSoon": {"description": "Shown when no car you don't own leaves the dealers within 48 hours."},
+  "pitBoardNextDepartures": "Next departures",
+  "@pitBoardNextDepartures": {"description": "Section header listing the next cars to leave the dealers (shown when nothing leaves within 48 hours)."},
+  "pitBoardAllCaughtUp": "All caught up",
+  "@pitBoardAllCaughtUp": {"description": "Empty state title when the user already owns every car currently at the dealers."},
+  "pitBoardAllCaughtUpBody": "You own every car currently for sale at the dealers.",
+  "@pitBoardAllCaughtUpBody": {"description": "Empty state body when the user already owns every car currently at the dealers."},
+
+  "sectionUsed": "Used",
+  "@sectionUsed": {"description": "Name of the used car dealer, shown in small caps next to a manufacturer, e.g. 'PORSCHE · USED'."},
+  "sectionLegend": "Legend",
+  "@sectionLegend": {"description": "Name of the legend car dealer, shown in small caps next to a manufacturer, e.g. 'PORSCHE · LEGEND'."},
+
+  "usedTitle": "Used cars",
+  "@usedTitle": {"description": "Title of the used car dealer screen."},
+  "legendTitle": "Legend cars",
+  "@legendTitle": {"description": "Title of the legend car dealer screen."},
+  "updatedOn": "Updated {date}",
+  "@updatedOn": {
+    "description": "When the dealer rotation was last updated. The date is already formatted.",
+    "placeholders": {"date": {"type": "String", "example": "Dec 13"}}
+  },
+  "offline": "Offline",
+  "@offline": {"description": "Shown next to the update date when the last refresh failed and cached data is displayed."},
+  "carsCount": "{count, plural, =0{No cars} =1{1 car} other{{count} cars}}",
+  "@carsCount": {
+    "description": "Number of cars in a list.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "filterAll": "All",
+  "@filterAll": {"description": "Filter chip: show every car."},
+  "filterNotOwned": "Not owned",
+  "@filterNotOwned": {"description": "Filter chip: only cars the user does not own."},
+  "filterAvailable": "In stock",
+  "filterNew": "New",
+  "@filterNew": {"description": "Dealer filter chip: cars that just arrived at the dealer."},
+  "@filterAvailable": {"description": "Filter chip: only cars in normal stock."},
+  "filterOwned": "Owned",
+  "@filterOwned": {"description": "Filter chip: only cars the user owns."},
+  "filterLimited": "Limited",
+  "@filterLimited": {"description": "Filter chip: only cars with limited stock."},
+  "filterSoldOut": "Sold out",
+  "@filterSoldOut": {"description": "Filter chip: only sold-out cars."},
+
+  "stateNormal": "in stock",
+  "@stateNormal": {"description": "Stock state of a car at the dealer, lower case, used after a region code, e.g. 'JP · in stock'."},
+  "stateLimited": "limited stock",
+  "@stateLimited": {"description": "Stock state: limited stock, lower case, e.g. 'JP · limited stock'."},
+  "stateSoldOut": "sold out",
+  "@stateSoldOut": {"description": "Stock state: sold out, lower case, e.g. 'JP · sold out'."},
+  "stateNew": "new",
+  "@stateNew": {"description": "Marks a car that just arrived at the dealer, lower case, e.g. 'JP · new'."},
+  "stockNormal": "In stock",
+  "@stockNormal": {"description": "Stock state value in the car detail grid."},
+  "stockLimited": "Limited",
+  "@stockLimited": {"description": "Stock state value in the car detail grid: limited stock."},
+  "stockSoldOut": "Sold out",
+  "@stockSoldOut": {"description": "Stock state value in the car detail grid: sold out."},
+  "owned": "Owned",
+  "@owned": {"description": "Marks a car the user already owns."},
+  "soldOutChip": "Sold",
+  "@soldOutChip": {"description": "Very short chip shown instead of the days-left chip for sold-out cars."},
+
+  "daysShort": "{count, plural, =0{Last day} other{{count} d}}",
+  "@daysShort": {
+    "description": "Compact chip with the days a car stays at the dealer ('d' = days). Shown in upper case. Keep it very short.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "daysShortRange": "{min}–{max} d",
+  "@daysShortRange": {
+    "description": "Compact chip when the departure estimate is a range of days ('d' = days). Keep it very short.",
+    "placeholders": {"min": {"type": "int"}, "max": {"type": "int"}}
+  },
+  "daysLeft": "{count, plural, =0{Last day} =1{1 day left} other{{count} days left}}",
+  "@daysLeft": {
+    "description": "Days before a car leaves the dealer, in full words (used by screen readers and in the detail page).",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "lastDay": "Last day",
+  "@lastDay": {"description": "Chip on a car that leaves the dealer today. Shown in upper case."},
+
+  "price": "Price",
+  "@price": {"description": "Label of the price field in the car detail."},
+  "departure": "Departure",
+  "@departure": {"description": "Label of the estimated departure field (days before the car leaves the dealer) in the car detail."},
+  "stock": "Stock",
+  "@stock": {"description": "Label of the stock state field in the car detail."},
+  "engineSwap": "Engine swap",
+  "@engineSwap": {"description": "Label: buying this car unlocks an engine that can be swapped into another car."},
+  "reward": "Reward",
+  "@reward": {"description": "Label: this car is also obtainable as a reward."},
+  "rewardMenuBook": "Menu Book {number}",
+  "@rewardMenuBook": {
+    "description": "Reward source: a GT7 'Menu Book' (Café quest) with its number.",
+    "placeholders": {"number": {"type": "String", "example": "22"}}
+  },
+  "rewardMission": "Mission: {name}",
+  "@rewardMission": {
+    "description": "Reward source: a mission, with its name.",
+    "placeholders": {"name": {"type": "String", "example": "Beyond The Horizon"}}
+  },
+  "medalGold": "gold",
+  "@medalGold": {"description": "Gold medal requirement of a mission reward, lower case."},
+  "medalSilver": "silver",
+  "@medalSilver": {"description": "Silver medal requirement of a mission reward, lower case."},
+  "medalBronze": "bronze",
+  "@medalBronze": {"description": "Bronze medal requirement of a mission reward, lower case."},
+  "lottery": "Lottery",
+  "@lottery": {"description": "Label: this car can be won from a GT7 roulette ticket."},
+  "lotteryTicket": "Ticket {size}",
+  "@lotteryTicket": {
+    "description": "Roulette ticket size (S, M or L) that can award this car.",
+    "placeholders": {"size": {"type": "String", "example": "L"}}
+  },
+  "markOwned": "Mark as owned",
+  "@markOwned": {"description": "Primary button in the car detail: add this car to the user's collection."},
+  "ownedRemove": "Owned — remove",
+  "@ownedRemove": {"description": "Primary button in the car detail when the car is already owned: tapping removes it from the collection."},
+  "markOwnedTooltip": "Mark {name} as owned",
+  "@markOwnedTooltip": {
+    "description": "Accessibility label of the per-row ownership toggle in the garage when the car is not owned.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "unmarkOwnedTooltip": "Remove {name} from owned cars",
+  "@unmarkOwnedTooltip": {
+    "description": "Accessibility label of the per-row ownership toggle in the garage when the car is owned.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "creditsAmount": "{amount} Cr",
+  "@creditsAmount": {
+    "description": "A price in GT7 credits. The amount is already formatted.",
+    "placeholders": {"amount": {"type": "String", "example": "398,300"}}
+  },
+
+  "garageTitle": "Garage",
+  "@garageTitle": {"description": "Title of the collection screen."},
+  "completion": "complete",
+  "@completion": {"description": "Small caption under the completion percentage in the garage ring, e.g. '41% complete'."},
+  "ownedLabel": "Owned",
+  "@ownedLabel": {"description": "Label above the owned / total counter in the garage."},
+  "ownedOfTotal": "{owned} / {total}",
+  "@ownedOfTotal": {
+    "description": "Owned cars out of the catalog size.",
+    "placeholders": {"owned": {"type": "String"}, "total": {"type": "String"}}
+  },
+  "ownedOfTotalSemantics": "{owned} of {total} cars owned, {percent} percent",
+  "@ownedOfTotalSemantics": {
+    "description": "Screen reader text for the garage completion ring.",
+    "placeholders": {"owned": {"type": "int"}, "total": {"type": "int"}, "percent": {"type": "int"}}
+  },
+  "remainingCars": "{count, plural, =0{Collection complete} =1{1 car to go} other{{count} cars to go}}",
+  "@remainingCars": {
+    "description": "How many cars of the catalog the user does not own yet.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "byRegion": "By region",
+  "@byRegion": {"description": "Section header of the per-region completion bars in the garage."},
+  "searchLabel": "Car or brand",
+  "@searchLabel": {"description": "Label of the garage search field."},
+  "clearSearch": "Clear search",
+  "@clearSearch": {"description": "Tooltip of the button that clears the garage search field."},
+  "regionAll": "All",
+  "@regionAll": {"description": "Region filter chip: every region."},
+  "regionOther": "Other",
+  "@regionOther": {"description": "Region filter chip / code for cars outside the listed regions."},
+  "ownedOnly": "Owned only",
+  "@ownedOnly": {"description": "Garage filter chip: show only owned cars."},
+  "sortBy": "Sort",
+  "@sortBy": {"description": "Tooltip of the garage sort menu button."},
+  "sortName": "Name",
+  "@sortName": {"description": "Sort option: by car name."},
+  "sortBrand": "Brand",
+  "@sortBrand": {"description": "Sort option: by manufacturer."},
+  "sortCountry": "Country",
+  "@sortCountry": {"description": "Sort option: by country / region."},
+  "noCarsMatch": "No cars match these filters",
+  "@noCarsMatch": {"description": "Empty state when filters or search hide every car."},
+  "clearFilters": "Clear filters",
+  "@clearFilters": {"description": "Button that resets search and filters."},
+
+  "dealerLoadError": "Couldn't load dealer data.",
+  "@dealerLoadError": {"description": "Error shown when dealer data could not be loaded and nothing is cached."},
+  "carListLoadError": "Couldn't load the car list.",
+  "@carListLoadError": {"description": "Error shown when the car catalog could not be loaded and nothing is cached."},
+  "pullToRetry": "Pull down to try again.",
+  "@pullToRetry": {"description": "Hint under a load error: pull the list down to retry."},
+
+  "settingsTitle": "Settings",
+  "@settingsTitle": {"description": "Title of the settings / about screen."},
+  "notificationsSection": "Notifications",
+  "@notificationsSection": {"description": "Settings section header."},
+  "notificationsDescription": "Alert me when a car I don't own arrives at a dealer (checked in the background about every 12 hours).",
+  "@notificationsDescription": {"description": "Explanation under the notification section header."},
+  "notifUsed": "Used car dealer",
+  "@notifUsed": {"description": "Notification toggle for the used car dealer."},
+  "notifLegend": "Legend dealer",
+  "@notifLegend": {"description": "Notification toggle for the legend car dealer."},
+  "languageSection": "Language",
+  "@languageSection": {"description": "Settings section header / title of the language picker."},
+  "languageSystem": "System default",
+  "@languageSystem": {"description": "Language option: follow the device language."},
+  "dataSection": "Data",
+  "@dataSection": {"description": "Settings section header about cached data."},
+  "lastUpdated": "Last updated",
+  "@lastUpdated": {"description": "When dealer data was last downloaded."},
+  "never": "Never",
+  "@never": {"description": "Value of 'Last updated' when data was never downloaded."},
+  "catalogSize": "Cars in catalog",
+  "@catalogSize": {"description": "Number of cars in the GT7 car catalog."},
+  "ownedCars": "Cars owned",
+  "@ownedCars": {"description": "Number of cars the user owns."},
+  "refreshDealer": "Refresh dealer data",
+  "@refreshDealer": {"description": "Button: download dealer data again."},
+  "refreshAll": "Refresh all data",
+  "@refreshAll": {"description": "Button: download dealer data and the car catalog again."},
+  "aboutSection": "About",
+  "@aboutSection": {"description": "Settings section header with credits and links."},
+  "madeBy": "Made by {name}",
+  "@madeBy": {
+    "description": "Author credit.",
+    "placeholders": {"name": {"type": "String", "example": "Okil"}}
+  },
+  "githubProfile": "OkilSaber on GitHub",
+  "@githubProfile": {"description": "Link to the author's GitHub profile."},
+  "dataSource": "Dealer data by ddm999/gt7info",
+  "@dataSource": {"description": "Credit and link to the third-party dealer data source."},
+  "dataSourceNote": "Not affiliated with Polyphony Digital or Sony Interactive Entertainment.",
+  "@dataSourceNote": {"description": "Disclaimer in the about section."},
+  "licenses": "Open-source licenses",
+  "@licenses": {"description": "Link to the open-source licenses page."},
+  "linkOpenError": "Couldn't open the link.",
+  "@linkOpenError": {"description": "Snackbar shown when an external link cannot be opened."},
+
+  "notifChannelName": "Car alerts",
+  "@notifChannelName": {"description": "Android notification channel name (shown in system notification settings)."},
+  "notifChannelDescription": "New cars at the GT7 dealers",
+  "@notifChannelDescription": {"description": "Android notification channel description (shown in system notification settings)."},
+  "notifSingleTitle": "New at the dealer",
+  "@notifSingleTitle": {"description": "Notification title when one car you don't own arrives at a dealer."},
+  "notifSingleBody": "{name} is available for {price} Cr.",
+  "@notifSingleBody": {
+    "description": "Notification body for one new car. The price is already formatted.",
+    "placeholders": {"name": {"type": "String"}, "price": {"type": "String"}}
+  },
+  "notifSingleBodyLimited": "{name} is available in limited stock for {price} Cr.",
+  "@notifSingleBodyLimited": {
+    "description": "Notification body for one new car with limited stock. The price is already formatted.",
+    "placeholders": {"name": {"type": "String"}, "price": {"type": "String"}}
+  },
+  "notifSummaryTitle": "{count, plural, =1{1 new car at the dealers} other{{count} new cars at the dealers}}",
+  "@notifSummaryTitle": {
+    "description": "Notification title when several cars arrive at once; the body lists their names.",
+    "placeholders": {"count": {"type": "int"}}
+  }
+}
