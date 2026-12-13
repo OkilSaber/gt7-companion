@@ -1,10 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/gt_data.dart';
 import 'storage_service.dart';
 
 class ApiService {
-  static const _gtDataUrl = 'https://ddm999.github.io/gt7info/data.json';
+  static const gtDataUrl = 'https://ddm999.github.io/gt7info/data.json';
   static const _carListPageUrl = 'https://www.gran-turismo.com/gb/gt7/carlist/';
   static const _gtAssetBase =
       'https://www.gran-turismo.com/common/dist/gt7/carlist/assets/';
@@ -19,35 +20,48 @@ class ApiService {
 
   Future<GtData?> fetchGtData({bool forceRefresh = false}) async {
     if (!forceRefresh) {
-      final cached = _tryDecodeGtData(await _storage.loadGtData());
+      final cached = decodeGtData(await _storage.loadGtData());
       final stale = await _storage.isGtDataStale();
       if (cached != null && !stale) return cached;
     }
 
-    try {
-      final resp = await http
-          .get(Uri.parse(_gtDataUrl))
-          .timeout(const Duration(seconds: 15));
-      if (resp.statusCode == 200) {
-        final body = _utf8Body(resp);
-        final data = GtData.fromJson(jsonDecode(body));
-        // Only cache what actually parsed, so a bad payload can't poison it.
-        await _storage.saveGtData(body);
-        await _storage.saveLastUpdated(DateTime.now());
-        return data;
-      }
-    } catch (_) {}
+    final fresh = await fetchFreshGtData();
+    if (fresh != null) return fresh;
 
     // Fall back to cache (even if stale) when the network fails.
-    return _tryDecodeGtData(await _storage.loadGtData());
+    return decodeGtData(await _storage.loadGtData());
   }
 
-  GtData? _tryDecodeGtData(String? json) {
-    if (json == null) return null;
+  /// Downloads, parses and caches the dealer feed. Returns null on any
+  /// network/HTTP/parse failure, without touching the cache. Used directly by
+  /// the background task, which must not act on stale cached data.
+  Future<GtData?> fetchFreshGtData() async {
     try {
-      return GtData.fromJson(jsonDecode(json));
+      final resp = await http
+          .get(Uri.parse(gtDataUrl))
+          .timeout(const Duration(seconds: 15));
+      if (resp.statusCode != 200) return null;
+      final body = _utf8Body(resp);
+      final data = decodeGtData(body);
+      // Only cache what actually parsed, so a bad payload can't poison it.
+      if (data == null) return null;
+      await _storage.saveGtData(body);
+      await _storage.saveLastUpdated(DateTime.now());
+      return data;
     } catch (_) {
-      return null; // corrupt cache: ignore so we retry the network
+      return null;
+    }
+  }
+
+  /// Parses a raw feed payload; null if it is missing or malformed.
+  static GtData? decodeGtData(String? json) {
+    if (json == null || json.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! Map) return null;
+      return GtData.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null; // corrupt payload/cache: ignore so we retry the network
     }
   }
 
@@ -74,8 +88,14 @@ class ApiService {
   List<CollectionCar>? _tryDecodeCarList(String? json) {
     if (json == null) return null;
     try {
-      final list = jsonDecode(json) as List<dynamic>;
-      return list.map((e) => CollectionCar.fromJson(e)).toList();
+      final list = jsonDecode(json);
+      if (list is! List) return null;
+      final cars = [
+        for (final e in list)
+          if (e is Map) CollectionCar.fromJson(Map<String, dynamic>.from(e)),
+      ];
+      // An empty cached list is useless: treat it as a miss.
+      return cars.isEmpty ? null : cars;
     } catch (_) {
       return null; // corrupt cache: ignore so we retry the scrape
     }
@@ -129,7 +149,7 @@ class ApiService {
         if (r.statusCode == 200) {
           tunerNames = _parseLookup(
             _utf8Body(r),
-            RegExp(r'(tnr\d+):\{[^}]*name:"([^"]+)"'),
+            lookupPattern('tnr'),
           );
         }
       } catch (_) {}
@@ -143,7 +163,7 @@ class ApiService {
         if (r.statusCode == 200) {
           countryNames = _parseLookup(
             _utf8Body(r),
-            RegExp(r'(carctry\d+):\{[^}]*name:"([^"]+)"'),
+            lookupPattern('carctry'),
           );
         }
       } catch (_) {}
@@ -162,60 +182,91 @@ class ApiService {
     // Escape the literal '.' in names like "cars.gb" so it isn't a wildcard.
     final escaped = name.replaceAll('.', r'\.');
     final m = RegExp(
-      'import\\("\\./($escaped-[A-Za-z0-9_-]+\\.js)"\\)',
+      // The bundler has used both "…" and `…` for import specifiers.
+      'import\\(["\'`]\\./($escaped-[A-Za-z0-9_-]+\\.js)["\'`]\\)',
     ).firstMatch(entryJs);
     return m != null ? '$_gtAssetBase${m.group(1)!}' : null;
   }
 
-  Map<String, String> _parseLookup(String js, RegExp pattern) {
+  /// A JS string literal in any of the three quote styles, for use after one
+  /// capturing group: group 2 is the quote, group 3 the content. The closing
+  /// quote must match the opening one because car names contain apostrophes
+  /// ("Skyline GT-R '89").
+  static const _jsString = r'''(["'`])(.*?)\2''';
+
+  Map<String, String> _parseLookup(String js, RegExp pattern) =>
+      parseLookupForTest(js, pattern);
+
+  @visibleForTesting
+  static Map<String, String> parseLookupForTest(String js, RegExp pattern) {
     final map = <String, String>{};
     for (final m in pattern.allMatches(js)) {
-      map[m.group(1)!] = m.group(2)!.trim();
+      map[m.group(1)!] = m.group(3)!.trim();
     }
     return map;
   }
+
+  @visibleForTesting
+  static RegExp lookupPattern(String prefix) =>
+      RegExp('($prefix\\d+):\\{[^}]*\\bname:$_jsString');
+
+  static String? _field(String block, String key) =>
+      RegExp('\\b$key:' r'''(["'`])(.*?)\1''').firstMatch(block)?.group(2);
 
   List<CollectionCar> _parseCarsJs(
     String js,
     Map<String, String> tuners,
     Map<String, String> countries,
+  ) =>
+      parseCarsJs(js, tuners, countries);
+
+  @visibleForTesting
+  static List<CollectionCar> parseCarsJs(
+    String js,
+    Map<String, String> tuners,
+    Map<String, String> countries,
   ) {
     final cars = <CollectionCar>[];
-    // Each car block: car102:{field:"val",...,id:"car102",...}
-    // Values never contain '}' so [^}]+ is safe
-    final carPattern = RegExp(r'(car\d+):\{([^}]+)\}');
+    // Each car block: car102:{field:`val`,...,id:`car102`,...}
+    // Values never contain '}' so [^}]+ is safe.
+    final carPattern = RegExp(r'\b(car\d+):\{([^}]+)\}');
+    final seen = <String>{};
 
     for (final m in carPattern.allMatches(js)) {
       final id = m.group(1)!;
+      if (!seen.add(id)) continue;
       final block = m.group(2)!;
 
-      final name =
-          RegExp(r'nameLong:"([^"]+)"').firstMatch(block)?.group(1);
-      if (name == null) continue;
+      var name = _field(block, 'nameLong')?.trim();
+      if (name == null || name.isEmpty) continue;
 
-      final mfrId =
-          RegExp(r'manufacturerId:"([^"]+)"').firstMatch(block)?.group(1) ??
-          '';
-      final ctryId =
-          RegExp(r'countryId:"([^"]+)"').firstMatch(block)?.group(1) ?? '';
+      final mfrId = _field(block, 'manufacturerId') ?? '';
+      final ctryId = _field(block, 'countryId') ?? '';
 
       final manufacturer = tuners[mfrId] ?? '';
       final country = countries[ctryId] ?? '';
       final region = _regionFromCountry(country);
+
+      // nameLong repeats the brand ("Nissan Skyline GT-R '89"); the dealer
+      // feed and the UI keep brand and model apart, so strip it.
+      if (manufacturer.isNotEmpty &&
+          name.toLowerCase().startsWith('${manufacturer.toLowerCase()} ')) {
+        name = name.substring(manufacturer.length + 1).trim();
+      }
 
       cars.add(CollectionCar(
         id: id,
         name: name,
         manufacturer: manufacturer,
         region: region,
-        imageUrl: _gtCarImageUrl(id),
+        imageUrl: gtCarImageUrl(id),
       ));
     }
 
     return cars;
   }
 
-  String _regionFromCountry(String country) {
+  static String _regionFromCountry(String country) {
     switch (country) {
       case 'Japan':
         return 'jp';
@@ -230,8 +281,6 @@ class ApiService {
         return 'fr';
       case 'Italy':
         return 'it';
-      case 'Korea':
-        return 'other';
       default:
         return 'other';
     }
@@ -243,16 +292,15 @@ class ApiService {
     final cars = <CollectionCar>[];
 
     void addCar(CarEntry c) {
-      if (seen.contains(c.carid)) return;
-      seen.add(c.carid);
+      if (c.carid.isEmpty || !seen.add(c.carid)) return;
       cars.add(CollectionCar(
         // Match the scrape path's "car3454" id format so ownership/counts
         // stay consistent regardless of which path built the collection.
-        id: c.carid.startsWith('car') ? c.carid : 'car${c.carid}',
+        id: normalizeCarId(c.carid),
         name: c.name,
         manufacturer: c.manufacturer,
         region: c.region,
-        imageUrl: _gtCarImageUrl(c.carid),
+        imageUrl: gtCarImageUrl(c.carid),
       ));
     }
 
@@ -263,10 +311,5 @@ class ApiService {
       addCar(c);
     }
     return cars;
-  }
-
-  String _gtCarImageUrl(String carid) {
-    final id = carid.startsWith('car') ? carid : 'car$carid';
-    return 'https://www.gran-turismo.com/common/dist/gt7/carlist/car_thumbnails/$id.png';
   }
 }

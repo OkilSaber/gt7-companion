@@ -1,27 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/app_provider.dart';
+
+import '../l10n/app_localizations.dart';
 import '../models/gt_data.dart';
-import '../theme/app_theme.dart';
-import '../widgets/glass_container.dart';
-import '../widgets/car_card.dart';
+import '../providers/app_provider.dart';
+import '../theme/hud_theme.dart';
+import '../utils/format.dart';
+import '../widgets/dealer_car_row.dart';
+import '../widgets/hud_widgets.dart';
+import 'car_detail_screen.dart';
 
 /// Which dealer rotation a [DealerCarsScreen] shows.
 enum DealerSection { used, legend }
 
-/// Shared list screen for the Used Cars and Legend Cars tabs, which differ only
-/// in title, accent color, and which GT-data section they read.
+extension DealerSectionData on DealerSection {
+  CarSection? of(GtData? data) => data == null
+      ? null
+      : this == DealerSection.used
+          ? data.used
+          : data.legend;
+}
+
+/// Shared list screen for the Used and Legend tabs, which differ only in
+/// title and which GT-data section they read.
 class DealerCarsScreen extends StatefulWidget {
-  final String title;
-  final Color accentColor;
   final DealerSection section;
 
-  const DealerCarsScreen({
-    super.key,
-    required this.title,
-    required this.accentColor,
-    required this.section,
-  });
+  const DealerCarsScreen({super.key, required this.section});
 
   @override
   State<DealerCarsScreen> createState() => _DealerCarsScreenState();
@@ -30,154 +35,167 @@ class DealerCarsScreen extends StatefulWidget {
 class _DealerCarsScreenState extends State<DealerCarsScreen> {
   String _filter = 'all';
 
-  List<CarEntry> _applyFilterSort(List<CarEntry> cars, AppProvider provider) {
-    List<CarEntry> filtered;
-    switch (_filter) {
-      case 'available':
-        filtered = cars.where((c) => c.state == 'normal').toList();
-        break;
-      case 'limited':
-        filtered = cars.where((c) => c.isLimited).toList();
-        break;
-      case 'owned':
-        filtered = cars.where((c) => provider.isOwned(c.carid)).toList();
-        break;
-      case 'soldout':
-        filtered = cars.where((c) => c.isSoldOut).toList();
-        break;
-      default:
-        filtered = List.of(cars);
-    }
-    filtered.sort((a, b) => a.estimateDays.compareTo(b.estimateDays));
-    return filtered;
-  }
+  // Memoized filter/sort result: the provider notifies for unrelated changes
+  // (collection loads, toggles on other tabs), and all tabs stay mounted in
+  // the IndexedStack, so don't redo the work unless an input changed.
+  List<CarEntry>? _cachedCars;
+  Object? _cacheKey;
 
-  String _formatDate(String timestamp) {
-    if (timestamp.isEmpty) return '—';
-    try {
-      // Handle YY-MM-DD format (e.g. "26-06-29")
-      String normalized = timestamp;
-      if (RegExp(r'^\d{2}-\d{2}-\d{2}$').hasMatch(timestamp)) {
-        normalized = '20$timestamp';
-      }
-      final dt = DateTime.parse(normalized);
-      final months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
-    } catch (_) {
-      return timestamp;
-    }
-  }
-
-  CarSection? _sectionOf(GtData? data) {
-    if (data == null) return null;
-    return widget.section == DealerSection.used ? data.used : data.legend;
+  List<CarEntry> _visibleCars(CarSection? section, AppProvider provider) {
+    final cars = section?.cars ?? const <CarEntry>[];
+    // The ownership filters also depend on ownership.
+    final dependsOnOwnership = _filter == 'owned' || _filter == 'notowned';
+    final key = (
+      cars,
+      _filter,
+      dependsOnOwnership ? provider.collectionRevision : 0,
+    );
+    if (_cachedCars != null && key == _cacheKey) return _cachedCars!;
+    _cacheKey = key;
+    return _cachedCars = applyDealerFilterSort(cars, _filter, provider.isOwned);
   }
 
   @override
   Widget build(BuildContext context) {
-    final accent = widget.accentColor;
+    final l10n = AppLocalizations.of(context);
+    final title = widget.section == DealerSection.used ? l10n.usedTitle : l10n.legendTitle;
+
     return Consumer<AppProvider>(
       builder: (context, provider, _) {
-        final isLoading = provider.isLoadingData;
-        final error = provider.dataError;
+        final section = widget.section.of(provider.gtData);
+        final hasData = section != null;
+        final cars = _visibleCars(section, provider);
+        final elapsed = section?.daysSinceUpdate(DateTime.now()) ?? 0;
 
-        final section = _sectionOf(provider.gtData);
-        final cars = _applyFilterSort(section?.cars ?? [], provider);
-        final timestamp = _formatDate(section?.date ?? '');
-
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            centerTitle: true,
-            title: GlowText(
-              widget.title,
-              glowColor: accent,
-              glowRadius: 10,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 2,
-              ),
-            ),
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(52),
-              child: _FilterRow(
-                selected: _filter,
-                accentColor: accent,
-                onSelected: (v) => setState(() => _filter = v),
-              ),
-            ),
-          ),
-          body: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [AppColors.background, Color(0xFF0D0D1A)],
-              ),
-            ),
-            child: isLoading
-                ? Center(child: CircularProgressIndicator(color: accent))
-                : error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            error,
-                            style: const TextStyle(
-                              color: AppColors.neonPink,
-                              fontSize: 14,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        color: accent,
-                        onRefresh: provider.refreshDealerData,
-                        child: CustomScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                                child: Text(
-                                  '${cars.length} cars • updated $timestamp',
-                                  style: const TextStyle(
-                                    color: Color(0xFF888899),
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                              sliver: SliverList(
-                                delegate: SliverChildBuilderDelegate(
-                                  (context, index) {
-                                    final car = cars[index];
-                                    return Padding(
-                                      padding:
-                                          const EdgeInsets.only(bottom: 12),
-                                      child: DealerCarCard(
-                                        car: car,
-                                        isOwned: provider.isOwned(car.carid),
-                                        onToggleOwned: () =>
-                                            provider.toggleOwned(car.carid),
-                                      ),
-                                    );
-                                  },
-                                  childCount: cars.length,
-                                ),
-                              ),
-                            ),
-                          ],
+        // Full-screen spinner / error only when there is nothing to show yet.
+        // Otherwise keep the list mounted: replacing it with a spinner while
+        // pull-to-refresh runs tore down the RefreshIndicator mid-gesture and
+        // lost the scroll position.
+        final Widget body;
+        if (!hasData && provider.isLoadingData) {
+          body = const Center(child: CircularProgressIndicator());
+        } else {
+          body = RefreshIndicator(
+            color: Hud.accent,
+            backgroundColor: Hud.surface,
+            onRefresh: provider.refreshDealerData,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (!hasData)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: MessageState(
+                        icon: Icons.cloud_off_rounded,
+                        iconColor: Hud.red,
+                        title: l10n.dealerLoadError,
+                        body: l10n.pullToRetry,
+                      ),
+                    ),
+                  )
+                else if (cars.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: MessageState(
+                        icon: Icons.filter_alt_off_outlined,
+                        title: l10n.noCarsMatch,
+                        action: TextButton(
+                          onPressed: () => setState(() => _filter = 'all'),
+                          child: Text(l10n.clearFilters),
                         ),
                       ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    sliver: SliverList.builder(
+                      itemCount: cars.length,
+                      itemBuilder: (context, index) {
+                        final car = cars[index];
+                        return DealerCarRow(
+                          key: ValueKey(car.carid),
+                          car: car,
+                          owned: provider.isOwned(car.carid),
+                          departure: Departure.of(car, elapsed),
+                          onTap: () => openCarDetail(
+                            context,
+                            car: car,
+                            section: widget.section,
+                            daysElapsed: elapsed,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Hud.gutter, 18, Hud.gutter, 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(title, style: Hud.heading(28)),
+                        ),
+                      ),
+                      if (hasData)
+                        Text(
+                          [
+                            l10n.updatedOn(formatFeedDate(section.date, l10n.localeName, short: true)),
+                            if (provider.dataError != null) l10n.offline,
+                          ].join(' · ').toUpperCase(),
+                          style: Hud.mono(11.5, color: Hud.muted),
+                        ),
+                    ],
+                  ),
+                ),
+                if (hasData)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Hud.gutter),
+                    child: Text(
+                      l10n.carsCount(cars.length).toUpperCase(),
+                      style: Hud.label(size: 11),
+                    ),
+                  ),
+                const SizedBox(height: 6),
+                FilterBar(
+                  chips: [
+                    for (final (value, label) in [
+                      ('all', l10n.filterAll),
+                      ('notowned', l10n.filterNotOwned),
+                      ('new', l10n.filterNew),
+                      ('available', l10n.filterAvailable),
+                      ('limited', l10n.filterLimited),
+                      ('owned', l10n.filterOwned),
+                      ('soldout', l10n.filterSoldOut),
+                    ])
+                      HudFilterChip(
+                        label: label,
+                        selected: _filter == value,
+                        onTap: () => setState(() => _filter = value),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Divider(),
+                Expanded(child: body),
+              ],
+            ),
           ),
         );
       },
@@ -185,68 +203,36 @@ class _DealerCarsScreenState extends State<DealerCarsScreen> {
   }
 }
 
-class _FilterRow extends StatelessWidget {
-  final String selected;
-  final Color accentColor;
-  final ValueChanged<String> onSelected;
-
-  const _FilterRow({
-    required this.selected,
-    required this.accentColor,
-    required this.onSelected,
+/// Filters [cars] by [filter] and sorts them: cars leaving soonest first,
+/// sold-out cars last (the feed gives them negative sentinel estimates, which
+/// previously floated them to the top), ties broken by name so the order is
+/// stable across rebuilds (List.sort is not stable).
+@visibleForTesting
+List<CarEntry> applyDealerFilterSort(
+  List<CarEntry> cars,
+  String filter,
+  bool Function(String carid) isOwned,
+) {
+  final Iterable<CarEntry> filtered = switch (filter) {
+    // Limited-stock cars can still be bought, so they count as available.
+    'available' => cars.where((c) => c.isAvailable),
+    'new' => cars.where((c) => c.isNew),
+    'limited' => cars.where((c) => c.isLimited),
+    'owned' => cars.where((c) => isOwned(c.carid)),
+    'notowned' => cars.where((c) => !isOwned(c.carid)),
+    'soldout' => cars.where((c) => c.isSoldOut),
+    _ => cars,
+  };
+  final result = filtered.toList();
+  result.sort((a, b) {
+    if (a.isAvailable != b.isAvailable) return a.isAvailable ? -1 : 1;
+    // Negative estimates are "unknown" sentinels (the feed sends -2 for cars
+    // it has no history for): list them after every car with a real estimate
+    // instead of ahead of the ones leaving tomorrow.
+    int days(CarEntry c) => c.estimateDays < 0 ? 1 << 30 : c.estimateDays;
+    final byDays = days(a).compareTo(days(b));
+    if (byDays != 0) return byDays;
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
   });
-
-  static const _filters = [
-    ('all', 'All'),
-    ('available', 'Available'),
-    ('owned', 'Owned'),
-    ('limited', 'Limited'),
-    ('soldout', 'Sold Out'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        scrollDirection: Axis.horizontal,
-        children: _filters.map((entry) {
-          final (value, label) = entry;
-          final isSelected = selected == value;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () => onSelected(value),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? accentColor.withValues(alpha: 0.2)
-                      : Colors.white.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected
-                        ? accentColor.withValues(alpha: 0.8)
-                        : Colors.white.withValues(alpha: 0.15),
-                    width: 1,
-                  ),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: isSelected ? accentColor : const Color(0xFF888899),
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
+  return result;
 }
